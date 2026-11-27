@@ -1,6 +1,6 @@
 # porisViewer
 
-Proyecto para visualizar y editar modelos PORIS a partir de ficheros XML.
+Proyecto para visualizar y editar modelos PORIS desde XML o desde datos suministrados por la aplicación anfitriona.
 
 **Resumen rápido**: la UI está construida con Vue 3 + Vite + Pinia. Los XML se descargan con `axios`, se parsean en el cliente en `src/stores/xmlParser.js` y el modelo resultante se guarda en el store de Pinia (`src/stores/model.js`).
 
@@ -75,10 +75,26 @@ reformateó todo el código, ejecutar una vez en cada clon
 - **Clases de nodos**: [src/stores/porisNode.js](src/stores/porisNode.js#L1)
 - **Componentes principales**: [src/App-dev.vue](src/App-dev.vue#L1), [src/components/ModelSelector.vue](src/components/ModelSelector.vue#L1), [src/components/InputSystemPanel.vue](src/components/InputSystemPanel.vue#L1), [src/views/ModelXMLView.vue](src/views/ModelXMLView.vue#L1)
 
-**Cómo se carga un modelo (resumen técnico)**:
-- `src/api/modelLoader.js`: descarga el XML con `axios` y devuelve el texto XML.
-- `src/stores/xmlParser.js` (`parseToPorisModel()`): usa `DOMParser` para transformar el XML en una estructura JavaScript (`JSONmodel`) y crea instancias de `PorisNode`.
-- `src/stores/model.js`: llama a `parseToPorisModel()` y asigna `values`, `modes`, `subsystems` y `rootSubsystem` a refs de Pinia.
+### Integrar un modelo en memoria
+
+```js
+createPorisViewerPanel('', '#panel', {
+  modelData: {
+    nodes: [
+      { id: 1, type: 'SubSystem', name: 'Telescope',
+        destinations: [{ id: 2, type: 'Mode' }] },
+      { id: 2, type: 'Mode', name: 'Observation' }
+    ]
+  }
+})
+```
+
+Cada destino referencia un nodo por tipo e ID. Los nodos pueden declarar
+`defaultModeId`, `defaultValueId`, `commandReferences` y `labels`. Para
+`ValueFloat` se usan `rangemin`, `defaultFloat` y `rangemax`; para
+`ValueString`, `defaultString`. La carga por URL y la opción `modelXml`
+siguen disponibles. Ambas entradas comparten la resolución de referencias y
+la inicialización del estado.
 
 **Soporte y diagnóstico**
 Para detalles de lentitud, diagnóstico y optimización de rendimiento, revisa `TROUBLESHOOTING.md`.

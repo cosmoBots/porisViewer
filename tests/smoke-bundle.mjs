@@ -101,9 +101,9 @@ function serve(outDir) {
 }
 
 // Mounts one model in a fresh page and returns what was rendered or why not.
-async function checkModel(browser, baseUrl, name) {
+async function checkModel(browser, baseUrl, name, options) {
   const { goto, evaluate, waitFor, exceptions, consoleErrors } = browser
-  const xml = await readFile(join(modelsDir, name), 'utf8')
+  const input = options || { modelXml: await readFile(join(modelsDir, name), 'utf8') }
   exceptions.length = 0
   consoleErrors.length = 0
 
@@ -112,12 +112,12 @@ async function checkModel(browser, baseUrl, name) {
     return { problems: ['prod.js did not load or does not export createPorisViewerPanel'] }
   }
 
-  // The XML goes inline through `modelXml`, as the plugin passes it, so the
-  // test does not need to serve the models nor go through axios.
   await evaluate(`(() => {
-    createPorisViewerPanel(${JSON.stringify(`/models/${name}`)}, '#app', {
-      modelXml: ${JSON.stringify(xml)}
-    })
+    const input = ${JSON.stringify(input)}
+    if (input.modelData) {
+      DOMParser.prototype.parseFromString = () => { throw new Error('Direct model read XML') }
+    }
+    createPorisViewerPanel('', '#app', input)
   })()`)
 
   // The root panel heading is "<root subsystem name> Panel" and only exists
@@ -163,6 +163,32 @@ try {
   server = await serve(outDir)
   const baseUrl = `http://127.0.0.1:${server.address().port}`
   browser = await launchChrome()
+
+  const directOptions = {
+    modelData: {
+      nodes: [
+        { id: 1, type: 'SubSystem', name: 'Direct', defaultModeId: 2,
+          destinations: [{ id: 2, type: 'Mode' }] },
+        { id: 2, type: 'Mode', name: 'Ready' }
+      ]
+    }
+  }
+  const xmlOptions = {
+    modelXml: `<poris>
+      <sub-system><id type="integer">1</id><type>PORISNode</type><name>Direct</name>
+        <default-mode-id type="integer">2</default-mode-id>
+        <destinations><destination type="PORISMode"><id type="integer">2</id></destination></destinations>
+      </sub-system>
+      <mode><id type="integer">2</id><type>PORISMode</type><name>Ready</name></mode>
+    </poris>`
+  }
+  const legacy = await checkModel(browser, baseUrl, 'direct-equivalent.xml', xmlOptions)
+  const direct = await checkModel(browser, baseUrl, 'direct-model', directOptions)
+  if (legacy.problems.length || direct.problems.length ||
+      JSON.stringify(legacy.rendered) !== JSON.stringify(direct.rendered)) {
+    throw new Error(`Direct/XML model differs: ${JSON.stringify({ legacy, direct })}`)
+  }
+  console.log('PASS  direct model without XML parsing; same panel as legacy input')
 
   const models = []
   for (const subdir of MODEL_SUBDIRS) {

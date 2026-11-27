@@ -12,6 +12,7 @@ export function createPorisViewerPanel(modelPath, mountPoint, options = {}) {
     csrfToken = '',
     initialState = [],
     modelXml = '',
+    modelData = null,
     onCommit
   } = options
 
@@ -20,6 +21,7 @@ export function createPorisViewerPanel(modelPath, mountPoint, options = {}) {
   let rootProps = {
     modelPath,
     modelXml,
+    modelData,
     compact,
     commitUrl,
     csrfToken,

@@ -83,6 +83,10 @@ const props = defineProps({
     type: String,
     default: ''
   },
+  modelData: {
+    type: Object,
+    default: null
+  },
   compact: {
     type: Boolean,
     default: false
@@ -229,11 +233,12 @@ function cancelChanges() {
 }
 
 function loadModel() {
-  if (props.modelXml) store.loadModelXML(props.modelXml)
+  if (props.modelData) store.loadModelData(props.modelData)
+  else if (props.modelXml) store.loadModelXML(props.modelXml)
   else if (props.modelPath) store.loadModelURL(props.modelPath)
 }
 
-if (props.modelXml || props.modelPath) {
+if (props.modelData || props.modelXml || props.modelPath) {
   loadModel()
 }
 

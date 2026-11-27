@@ -1,5 +1,4 @@
 import {
-  PorisNode,
   VALUE_TYPE,
   VALUE_STRING_TYPE,
   VALUE_DOUBLE_RANGE_TYPE,
@@ -7,9 +6,9 @@ import {
   VALUE_FILE_PATH_TYPE,
   MODE_TYPE,
   SUBSYSTEM_TYPE,
-  COMMAND_TYPE,
-  ValueTypes
+  COMMAND_TYPE
 } from './porisNode'
+import { hydratePorisModel } from './porisModel'
 
 // Mapping between XML types, as defined on <type> and <destination type="">
 // and the common project types
@@ -72,7 +71,7 @@ function getFEText(elm, tagName) {
   }
 }
 
-function parseDestinations(elm, referemcedSusbystems) {
+function parseDestinations(elm) {
   /*
     <destinations type="array">
       <destination type="PORISMode">
@@ -92,25 +91,6 @@ function parseDestinations(elm, referemcedSusbystems) {
         const id = getFEText(destElm, 'id')
 
         if (type && type != COMMAND_TYPE) {
-          /* We ignore the PorisCmd type for now */
-          if (type == SUBSYSTEM_TYPE) {
-            if (
-              !referemcedSusbystems.find((elm) => {
-                elm == 1
-              })
-            ) {
-              referemcedSusbystems.push(id)
-            }
-          }
-          /*
-          if (type == 'Value') {
-  
-          } else if (type == 'Mode') {
-  
-          } else if (type == 'SubSystem') {
-  
-          }
-        */
           destinations.push({ type, id })
         }
       }
@@ -199,187 +179,22 @@ function parseLabels(elm) {
   return labels.length > 0 ? labels[0] : null
 }
 
-function parseBasicObject(elm, referemcedSusbystems) {
+function parseBasicObject(elm) {
   let id = getFEText(elm, 'id')
   let ident = getFEText(elm, 'ident')
   let name = getFEText(elm, 'name')
   let nodeTypeId = getFEText(elm, 'node-type-id')
   let type = XMLTypeToPorisType[getFEText(elm, 'type')] // Converto from XML type to standard Poris type
-  let destinations = parseDestinations(elm, referemcedSusbystems)
+  let destinations = parseDestinations(elm)
   let commandReferences = parseCommandReferences(elm)
   let nodeAttributes = parseNodeAttributes(elm)
   let label = parseLabels(elm)
 
-  let hasRealValues = !!destinations?.find((elm) => ValueTypes.includes(elm.type) && elm.id > 0)
-  let hasValues = !!destinations?.find((elm) => ValueTypes.includes(elm.type))
-  let hasModes = !!destinations?.find((elm) => elm.type == MODE_TYPE)
-  let hasSubsystems = !!destinations?.find((elm) => elm.type == SUBSYSTEM_TYPE)
-
-  return {
-    id,
-    ident,
-    name,
-    nodeTypeId,
-    type,
-    destinations,
-    commandReferences,
-    nodeAttributes,
-    label,
-    hasValues,
-    hasRealValues,
-    hasModes,
-    hasSubsystems
-  }
-}
-
-function dereferenceNodeDestinations(JSONmodel, nodes) {
-  nodes.forEach((node) => {
-    if (node.destinations) {
-      // node.destinations.forEach((d) => {
-      //   console.log(`${node.id}:${node.name} -> `,d)
-      // })
-
-      let derDestinations = node.destinations.map((dest) => {
-        return JSONmodel.findNode(dest.type, dest.id)
-      })
-
-      node.valuesNodes = derDestinations.filter((dest) => {
-        //console.log("dest:", dest)
-        return dest.type != MODE_TYPE && dest.type != SUBSYSTEM_TYPE
-      })
-      node.modesNodes = derDestinations.filter((dest) => dest.type === MODE_TYPE)
-      node.subsystemsNodes = derDestinations.filter((dest) => dest.type === SUBSYSTEM_TYPE)
-      node.modesNodes.forEach((m) => {
-        // console.log(`setting ${node.name} as parent of mode ${m.name}`)
-        m.parent = node
-      })
-      node.subsystemsNodes.forEach((m) => {
-        // console.log(`setting ${node.name} as parent of subsystem ${m.name}`)
-        m.parent = node
-      })
-    }
-  })
-}
-
-function dereferenceDefaultMode(nodes) {
-  nodes.forEach((node) => {
-    let defMode = null
-    if (node.modesNodes && node.modesNodes.length > 0) {
-      if (node.defaultModeId) {
-        defMode = node.modesNodes.find((m) => m.id === node.defaultModeId)
-      } else {
-        defMode = node.modesNodes[0]
-      }
-    }
-
-    node.defaultMode = defMode
-  })
-}
-
-function dereferenceCommandReferences(model, nodes) {
-  nodes.forEach((node) => {
-    node.commandsNodes = (node.commandReferences || [])
-      .map((command) => model.findNode(command.type, command.id))
-      .filter(Boolean)
-  })
-}
-
-function dereferenceDefaultValue(nodes) {
-  nodes.forEach((node) => {
-    node.defaultValue =
-      node.valuesNodes?.find((value) => value.id === node.defaultValueId) ||
-      node.valuesNodes?.[0] ||
-      null
-  })
-}
-
-function installImplicitUnknownModes(model) {
-  const unknownIds = new Set()
-  model.subsystems.forEach((subsystem) => {
-    subsystem.modesNodes ||= []
-    const explicitUnknown = subsystem.modesNodes.find(
-      (mode) => mode.name?.trim().toLowerCase() === 'unknown'
-    )
-    const unknown =
-      explicitUnknown ||
-      new PorisNode({
-        id: `unknown:${subsystem.id}`,
-        ident: `unknown:${subsystem.ident}`,
-        name: 'Unknown',
-        label: 'Unknown',
-        nodeTypeId: 6,
-        type: MODE_TYPE,
-        destinations: [],
-        hasValues: false,
-        hasRealValues: false,
-        hasModes: false,
-        hasSubsystems: false
-      })
-
-    unknown.name = 'Unknown'
-    unknown.label = 'Unknown'
-    unknown.parent = subsystem
-    unknown.destinations = []
-    unknown.valuesNodes = []
-    unknown.modesNodes = []
-    unknown.subsystemsNodes = []
-    unknown.commandsNodes = []
-    unknown.hasValues = false
-    unknown.hasRealValues = false
-    unknown.hasModes = false
-    unknown.hasSubsystems = false
-    unknown.defaultValue = null
-    unknown.isImplicitUnknown = true
-
-    subsystem.unknownMode = unknown
-    unknownIds.add(unknown.id)
-    subsystem.modesNodes = subsystem.modesNodes.filter((mode) => mode !== explicitUnknown)
-    if (!model.modes.includes(unknown)) model.modes.push(unknown)
-
-    if (subsystem === model.rootSubsystem) {
-      subsystem.modesNodes.unshift(unknown)
-      subsystem.defaultMode = unknown
-      subsystem.defaultModeId = unknown.id
-      subsystem.hasModes = true
-    }
-  })
-
-  model.modes.forEach((mode) => {
-    if (!mode.modesNodes) return
-
-    mode.modesNodes = mode.modesNodes.filter((candidate) => !unknownIds.has(candidate.id))
-    mode.hasModes = mode.modesNodes.length > 0
-  })
+  return { id, ident, name, nodeTypeId, type, destinations, commandReferences, nodeAttributes, label }
 }
 
 export function parseToPorisModel(store, xmlText) {
-  const JSONmodel = {
-    values: [],
-    modes: [],
-    params: [],
-    subsystems: [],
-    commands: [],
-
-    findNode: function (type, id) {
-      let source = null
-      if (type == MODE_TYPE) {
-        source = this.modes
-      } else if (type == SUBSYSTEM_TYPE) {
-        source = this.subsystems
-      } else if (type == COMMAND_TYPE) {
-        source = this.commands
-      } else {
-        source = this.values
-      }
-
-      return source.find((obj) => {
-        return obj.id === id
-      })
-    }
-  }
-
-  var referemcedSusbystems = []
-
+  const groups = { values: [], modes: [], subsystems: [], commands: [] }
   const parser = new DOMParser()
   const xmlDoc = parser.parseFromString(xmlText, 'text/xml')
 
@@ -465,7 +280,7 @@ export function parseToPorisModel(store, xmlText) {
     let valueElements = xmlDoc.getElementsByTagName(tagName)
 
     for (const valueElm of valueElements) {
-      const basicObj = parseBasicObject(valueElm, referemcedSusbystems)
+      const basicObj = parseBasicObject(valueElm)
 
       basicObj['parent'] = null
       let valueFormatterId = getFEText(valueElm, 'value-formatter-id')
@@ -503,7 +318,7 @@ export function parseToPorisModel(store, xmlText) {
         basicObj['fileExtension'] = fileExtension
       }
 
-      JSONmodel.values.push(new PorisNode(basicObj))
+      groups.values.push(basicObj)
     }
   }
 
@@ -543,7 +358,7 @@ export function parseToPorisModel(store, xmlText) {
   const modeElements = xmlDoc.getElementsByTagName(XMLModeTagName)
 
   for (const modeElm of modeElements) {
-    const basicObj = parseBasicObject(modeElm, referemcedSusbystems)
+    const basicObj = parseBasicObject(modeElm)
 
     let defaultModeId = getFEText(modeElm, 'default-mode-id')
     let defaultValueId = getFEText(modeElm, 'default-value-id')
@@ -551,13 +366,13 @@ export function parseToPorisModel(store, xmlText) {
     basicObj['defaultModeId'] = defaultModeId
     basicObj['defaultValueId'] = defaultValueId
 
-    JSONmodel.modes.push(new PorisNode(basicObj))
+    groups.modes.push(basicObj)
   }
 
   const commandElements = xmlDoc.getElementsByTagName(XMLCommandTagName)
   for (const commandElm of commandElements) {
-    const basicObj = parseBasicObject(commandElm, referemcedSusbystems)
-    JSONmodel.commands.push(new PorisNode(basicObj))
+    const basicObj = parseBasicObject(commandElm)
+    groups.commands.push(basicObj)
   }
 
   /*
@@ -595,31 +410,14 @@ export function parseToPorisModel(store, xmlText) {
   const subsystemsElements = xmlDoc.getElementsByTagName(XMLSystemTagName)
 
   for (const subsElm of subsystemsElements) {
-    const basicObj = parseBasicObject(subsElm, referemcedSusbystems)
+    const basicObj = parseBasicObject(subsElm)
 
     let defaultModeId = getFEText(subsElm, 'default-mode-id')
 
     basicObj['defaultModeId'] = defaultModeId
 
-    JSONmodel.subsystems.push(new PorisNode(basicObj))
+    groups.subsystems.push(basicObj)
   }
 
-  JSONmodel.rootSubsystem = JSONmodel.subsystems.find((subsys) => {
-    return !referemcedSusbystems.includes(subsys.id)
-  })
-
-  //dereferenceNodeDestinations(JSONmodel, JSONmodel.values)
-  dereferenceNodeDestinations(JSONmodel, JSONmodel.modes)
-  dereferenceNodeDestinations(JSONmodel, JSONmodel.params)
-  dereferenceNodeDestinations(JSONmodel, JSONmodel.subsystems)
-
-  dereferenceDefaultMode(JSONmodel.modes)
-  dereferenceDefaultMode(JSONmodel.subsystems)
-  dereferenceDefaultValue(JSONmodel.modes)
-  dereferenceCommandReferences(JSONmodel, JSONmodel.subsystems)
-  installImplicitUnknownModes(JSONmodel)
-
-  // console.log('Loaded model', JSONmodel)
-
-  return JSONmodel
+  return hydratePorisModel(groups)
 }
