@@ -66,8 +66,8 @@ const isBusy = ref(false)
 const statusMessage = ref('')
 const commandMessage = ref('')
 const hasError = ref(false)
-const controlEnabled = hasPorisControl()
-const canCommit = computed(() => Boolean(props.commitUrl) || controlEnabled)
+const controlEnabled = computed(() => !props.simulation && hasPorisControl())
+const canCommit = computed(() => !props.simulation && (Boolean(props.commitUrl) || controlEnabled.value))
 const commandName = import.meta.env.VITE_PORIS_COMMAND_NAME || ''
 const monitorCapsules = ref([])
 const visibleMonitorCapsules = computed(() =>
@@ -86,6 +86,10 @@ const props = defineProps({
   modelData: {
     type: Object,
     default: null
+  },
+  simulation: {
+    type: Boolean,
+    default: false
   },
   compact: {
     type: Boolean,
@@ -146,7 +150,7 @@ function buildPorisPayload() {
 }
 
 async function refreshMonitorCapsules() {
-  if (!controlEnabled) {
+  if (!controlEnabled.value) {
     return
   }
   try {
@@ -174,6 +178,7 @@ async function runAction(action, successText) {
 }
 
 async function commitChanges() {
+  if (!canCommit.value) return
   const result = await runAction(
     () =>
       commitPorisState(buildPorisPayload(), { url: props.commitUrl, csrfToken: props.csrfToken }),
@@ -186,11 +191,16 @@ async function commitChanges() {
 }
 
 function executeCommand(name) {
+  if (!controlEnabled.value) return
   runAction(() => executePorisCommand(name), `${name} executed`)
 }
 
 async function handleCommandLaunched({ systemId, systemName, commandId, commandName }) {
   hasError.value = false
+  if (props.simulation) {
+    commandMessage.value = `Simulated: ${systemName}.${commandName}`
+    return
+  }
   if (props.commitUrl) {
     const result = await runAction(
       () =>
@@ -252,7 +262,7 @@ watch(
 
 onMounted(() => {
   refreshMonitorCapsules()
-  if (controlEnabled) {
+  if (controlEnabled.value) {
     monitorTimer = window.setInterval(refreshMonitorCapsules, 1000)
   }
 })

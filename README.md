@@ -95,6 +95,8 @@ Cada destino referencia un nodo por tipo e ID. Los nodos pueden declarar
 `ValueString`, `defaultString`. La carga por URL y la opción `modelXml`
 siguen disponibles. Ambas entradas comparten la resolución de referencias y
 la inicialización del estado.
+`simulation: true` permite ensayar el modelo localmente con las acciones de
+runtime deshabilitadas.
 
 **Soporte y diagnóstico**
 Para detalles de lentitud, diagnóstico y optimización de rendimiento, revisa `TROUBLESHOOTING.md`.

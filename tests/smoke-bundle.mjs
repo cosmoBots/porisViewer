@@ -190,6 +190,16 @@ try {
   }
   console.log('PASS  direct model without XML parsing; same panel as legacy input')
 
+  const simulation = await checkModel(browser, baseUrl, 'simulation-model', {
+    ...directOptions,
+    simulation: true,
+    commitUrl: '/runtime/commit'
+  })
+  if (simulation.problems.length || await browser.evaluate("Boolean(document.querySelector('#app .actions'))")) {
+    throw new Error('Simulation exposes runtime actions')
+  }
+  console.log('PASS  simulation suppresses runtime actions even with a commit URL')
+
   const models = []
   for (const subdir of MODEL_SUBDIRS) {
     const files = (await readdir(join(modelsDir, subdir))).filter((f) => f.endsWith('.xml'))

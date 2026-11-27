@@ -13,6 +13,7 @@ export function createPorisViewerPanel(modelPath, mountPoint, options = {}) {
     initialState = [],
     modelXml = '',
     modelData = null,
+    simulation = false,
     onCommit
   } = options
 
@@ -22,6 +23,7 @@ export function createPorisViewerPanel(modelPath, mountPoint, options = {}) {
     modelPath,
     modelXml,
     modelData,
+    simulation,
     compact,
     commitUrl,
     csrfToken,
