@@ -134,7 +134,8 @@ function installImplicitUnknownModes(model) {
 }
 
 function porisNode(row) {
-  const destinations = row.destinations?.length ? row.destinations : null
+  const kept = row.destinations?.filter(({ type }) => type !== COMMAND_TYPE)
+  const destinations = kept?.length ? kept : null
   return new PorisNode({
     ...row,
     destinations,
