@@ -15,7 +15,13 @@ function dereferenceNodeDestinations(JSONmodel, nodes) {
       // })
 
       let derDestinations = node.destinations.map((dest) => {
-        return JSONmodel.findNode(dest.type, dest.id)
+        const target = JSONmodel.findNode(dest.type, dest.id)
+        if (!target) {
+          throw new Error(
+            `PORIS node ${node.type} ${node.id} references missing ${dest.type} ${JSON.stringify(dest.id)}`
+          )
+        }
+        return target
       })
 
       node.valuesNodes = derDestinations.filter((dest) => {
