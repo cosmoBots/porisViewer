@@ -190,7 +190,17 @@ function parseBasicObject(elm) {
   let nodeAttributes = parseNodeAttributes(elm)
   let label = parseLabels(elm)
 
-  return { id, ident, name, nodeTypeId, type, destinations, commandReferences, nodeAttributes, label }
+  return {
+    id,
+    ident,
+    name,
+    nodeTypeId,
+    type,
+    destinations,
+    commandReferences,
+    nodeAttributes,
+    label
+  }
 }
 
 export function parseToPorisModel(store, xmlText) {

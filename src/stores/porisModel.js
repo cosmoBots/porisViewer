@@ -1,4 +1,11 @@
-import { PorisNode, ValueTypes, MODE_TYPE, SUBSYSTEM_TYPE, COMMAND_TYPE, VALUE_DOUBLE_RANGE_TYPE } from './porisNode'
+import {
+  PorisNode,
+  ValueTypes,
+  MODE_TYPE,
+  SUBSYSTEM_TYPE,
+  COMMAND_TYPE,
+  VALUE_DOUBLE_RANGE_TYPE
+} from './porisNode'
 
 function dereferenceNodeDestinations(JSONmodel, nodes) {
   nodes.forEach((node) => {

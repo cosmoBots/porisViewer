@@ -167,8 +167,13 @@ try {
   const directOptions = {
     modelData: {
       nodes: [
-        { id: 1, type: 'SubSystem', name: 'Direct', defaultModeId: 2,
-          destinations: [{ id: 2, type: 'Mode' }] },
+        {
+          id: 1,
+          type: 'SubSystem',
+          name: 'Direct',
+          defaultModeId: 2,
+          destinations: [{ id: 2, type: 'Mode' }]
+        },
         { id: 2, type: 'Mode', name: 'Ready' }
       ]
     }
@@ -184,8 +189,11 @@ try {
   }
   const legacy = await checkModel(browser, baseUrl, 'direct-equivalent.xml', xmlOptions)
   const direct = await checkModel(browser, baseUrl, 'direct-model', directOptions)
-  if (legacy.problems.length || direct.problems.length ||
-      JSON.stringify(legacy.rendered) !== JSON.stringify(direct.rendered)) {
+  if (
+    legacy.problems.length ||
+    direct.problems.length ||
+    JSON.stringify(legacy.rendered) !== JSON.stringify(direct.rendered)
+  ) {
     throw new Error(`Direct/XML model differs: ${JSON.stringify({ legacy, direct })}`)
   }
   console.log('PASS  direct model without XML parsing; same panel as legacy input')
@@ -195,7 +203,10 @@ try {
     simulation: true,
     commitUrl: '/runtime/commit'
   })
-  if (simulation.problems.length || await browser.evaluate("Boolean(document.querySelector('#app .actions'))")) {
+  if (
+    simulation.problems.length ||
+    (await browser.evaluate("Boolean(document.querySelector('#app .actions'))"))
+  ) {
     throw new Error('Simulation exposes runtime actions')
   }
   console.log('PASS  simulation suppresses runtime actions even with a commit URL')

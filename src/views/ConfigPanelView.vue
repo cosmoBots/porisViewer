@@ -67,7 +67,9 @@ const statusMessage = ref('')
 const commandMessage = ref('')
 const hasError = ref(false)
 const controlEnabled = computed(() => !props.simulation && hasPorisControl())
-const canCommit = computed(() => !props.simulation && (Boolean(props.commitUrl) || controlEnabled.value))
+const canCommit = computed(
+  () => !props.simulation && (Boolean(props.commitUrl) || controlEnabled.value)
+)
 const commandName = import.meta.env.VITE_PORIS_COMMAND_NAME || ''
 const monitorCapsules = ref([])
 const visibleMonitorCapsules = computed(() =>
