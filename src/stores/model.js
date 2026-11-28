@@ -13,6 +13,7 @@ import {
 
 import { xmlModelLoader } from '@/api/modelLoader'
 import { parseToPorisModel } from './xmlParser'
+import { loadPorisModelData } from './porisModel'
 import { debugLog } from '@/utils/debug'
 
 export const useModelStore = defineStore('model', () => {
@@ -27,80 +28,47 @@ export const useModelStore = defineStore('model', () => {
 
   const systemValues = ref({})
 
+  function installModel(model) {
+    const { rootSubsystem: root } = model
+    values.value = model.values
+    modes.value = model.modes
+    subsystems.value = model.subsystems
+    rootSubsystem.value = root
+    currentModes.value = []
+    systemValues.value = {}
+    if (root) setValidMode(root)
+  }
+
   function loadModel(modelName) {
-    isLoading.value = true
-    let doc = xmlModelLoader(`/models/${modelName}.xml`)
-    doc
-      .then((model) => {
-        xmlModel.value = model
-
-        let JSONmodel = parseToPorisModel(this, model)
-
-        values.value = JSONmodel.values
-        modes.value = JSONmodel.modes
-        subsystems.value = JSONmodel.subsystems
-        rootSubsystem.value = JSONmodel.rootSubsystem
-
-        //console.log('LIMPIANDO valores por defecto')
-        currentModes.value = []
-
-        systemValues.value = {}
-
-        //console.log('Initial setValidMode')
-        setValidMode(JSONmodel.rootSubsystem)
-      })
-      .finally(() => {
-        isLoading.value = false
-      })
+    loadModelURL(`/models/${modelName}.xml`)
   }
 
   function loadModelURL(path) {
-    isLoading.value = true
-    let doc = xmlModelLoader(`${path}`)
-    doc
-      .then((model) => {
-        xmlModel.value = model
-
-        let JSONmodel = parseToPorisModel(this, model)
-
-        values.value = JSONmodel.values
-        modes.value = JSONmodel.modes
-        subsystems.value = JSONmodel.subsystems
-        rootSubsystem.value = JSONmodel.rootSubsystem
-
-        //console.log('LIMPIANDO valores por defecto')
-        currentModes.value = []
-
-        systemValues.value = {}
-
-        //console.log('Initial setValidMode')
-        setValidMode(JSONmodel.rootSubsystem)
-      })
-      .finally(() => {
-        isLoading.value = false
-      })
+    loadXML(xmlModelLoader(path))
   }
 
   function loadModelXML(xmlText) {
+    loadXML(Promise.resolve(xmlText))
+  }
+
+  function loadXML(source) {
     isLoading.value = true
-    Promise.resolve(xmlText)
-      .then((model) => {
-        xmlModel.value = model
-
-        let JSONmodel = parseToPorisModel(this, model)
-
-        values.value = JSONmodel.values
-        modes.value = JSONmodel.modes
-        subsystems.value = JSONmodel.subsystems
-        rootSubsystem.value = JSONmodel.rootSubsystem
-        currentModes.value = []
-        systemValues.value = {}
-        setValidMode(JSONmodel.rootSubsystem)
+    source
+      .then((xml) => {
+        xmlModel.value = xml
+        installModel(parseToPorisModel(null, xml))
       })
       .finally(() => {
         isLoading.value = false
       })
   }
+
+  function loadModelData(modelData) {
+    const model = loadPorisModelData(modelData)
+    xmlModel.value = null
+    installModel(model)
+  }
+
   function getValue(id) {
     return values.value.find((element) => element.id == id)
   }
@@ -347,6 +315,7 @@ export const useModelStore = defineStore('model', () => {
     loadModel,
     loadModelURL,
     loadModelXML,
+    loadModelData,
     getValue,
     getMode,
     getSubsystem,
